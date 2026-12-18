@@ -1,0 +1,224 @@
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+local BASE_URL = "https://raw.githubusercontent.com/hololoe/idk/main/"
+local SCRIPT_URL = "https://raw.githubusercontent.com/hololoe/idk/refs/heads/main/nah"
+local FOLDER = "star glicher asset"
+
+local FILES = {
+	"Chaos.mp3",
+	"Corruption.mp3",
+	"delirium.mp3",
+	"foget.mp3",
+	"luna.mp3",
+	"mayhem.mp3",
+	"purity.mp3",
+	"ranbow.mp3",
+	"whelv.mp3",
+}
+
+if not isfolder(FOLDER) then
+	makefolder(FOLDER)
+end
+
+local oldGui = CoreGui:FindFirstChild("HololoeDownloader")
+if oldGui then
+	oldGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HololoeDownloader"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = CoreGui
+
+local Card = Instance.new("Frame")
+Card.Size = UDim2.new(0, 440, 0, 148)
+Card.Position = UDim2.new(0.5, -220, 0.5, -74)
+Card.BackgroundColor3 = Color3.fromRGB(16, 19, 29)
+Card.BorderSizePixel = 0
+Card.Parent = ScreenGui
+
+local CardCorner = Instance.new("UICorner")
+CardCorner.CornerRadius = UDim.new(0, 14)
+CardCorner.Parent = Card
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(58, 72, 112)
+Stroke.Thickness = 1
+Stroke.Transparency = 0.35
+Stroke.Parent = Card
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -110, 0, 28)
+Title.Position = UDim2.new(0, 20, 0, 18)
+Title.BackgroundTransparency = 1
+Title.Text = "Loading Audio"
+Title.TextColor3 = Color3.fromRGB(242, 246, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Card
+
+local PercentLabel = Instance.new("TextLabel")
+PercentLabel.Size = UDim2.new(0, 80, 0, 28)
+PercentLabel.Position = UDim2.new(1, -100, 0, 18)
+PercentLabel.BackgroundTransparency = 1
+PercentLabel.Text = "0%"
+PercentLabel.TextColor3 = Color3.fromRGB(122, 182, 255)
+PercentLabel.Font = Enum.Font.GothamBold
+PercentLabel.TextSize = 18
+PercentLabel.TextXAlignment = Enum.TextXAlignment.Right
+PercentLabel.Parent = Card
+
+local FileLabel = Instance.new("TextLabel")
+FileLabel.Size = UDim2.new(1, -40, 0, 22)
+FileLabel.Position = UDim2.new(0, 20, 0, 48)
+FileLabel.BackgroundTransparency = 1
+FileLabel.Text = "0 / 9"
+FileLabel.TextColor3 = Color3.fromRGB(145, 158, 186)
+FileLabel.Font = Enum.Font.GothamMedium
+FileLabel.TextSize = 13
+FileLabel.TextXAlignment = Enum.TextXAlignment.Left
+FileLabel.TextTruncate = Enum.TextTruncate.AtEnd
+FileLabel.Parent = Card
+
+local BarBg = Instance.new("Frame")
+BarBg.Size = UDim2.new(1, -40, 0, 12)
+BarBg.Position = UDim2.new(0, 20, 0, 88)
+BarBg.BackgroundColor3 = Color3.fromRGB(30, 36, 54)
+BarBg.BorderSizePixel = 0
+BarBg.Parent = Card
+
+local BarBgCorner = Instance.new("UICorner")
+BarBgCorner.CornerRadius = UDim.new(1, 0)
+BarBgCorner.Parent = BarBg
+
+local BarFill = Instance.new("Frame")
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
+BarFill.BorderSizePixel = 0
+BarFill.Parent = BarBg
+
+local BarFillCorner = Instance.new("UICorner")
+BarFillCorner.CornerRadius = UDim.new(1, 0)
+BarFillCorner.Parent = BarFill
+
+local Gradient = Instance.new("UIGradient")
+Gradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 154, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(126, 232, 204)),
+})
+Gradient.Parent = BarFill
+
+local function validateAudio(content)
+	if type(content) ~= "string" or #content == 0 then
+		return false
+	end
+	if content:match("^version https://git%-lfs%.github%.com/spec/v1") then
+		return false
+	end
+	local head = content:sub(1, 256):lower()
+	if head:find("<!doctype html", 1, true) or head:find("<html", 1, true) or content:match("^404: Not Found") then
+		return false
+	end
+	return true
+end
+
+local function isValidFile(path)
+	if not isfile(path) then
+		return false
+	end
+	local ok, data = pcall(readfile, path)
+	return ok and validateAudio(data)
+end
+
+local function setProgress(done, total, text, accentColor)
+	local ratio = total > 0 and math.clamp(done / total, 0, 1) or 0
+	PercentLabel.Text = string.format("%d%%", math.floor(ratio * 100 + 0.5))
+	FileLabel.Text = text
+	if accentColor then
+		Gradient.Color = ColorSequence.new(accentColor, accentColor)
+	end
+	TweenService:Create(
+		BarFill,
+		TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = UDim2.new(ratio, 0, 1, 0) }
+	):Play()
+end
+
+task.spawn(function()
+	local total = #FILES
+	local failed = 0
+
+	for i, name in ipairs(FILES) do
+		local path = FOLDER .. "/" .. name
+		setProgress(i - 1, total, string.format("(%d/%d) %s", i, total, name))
+
+		if not isValidFile(path) then
+			local ok, body = pcall(function()
+				return game:HttpGet(BASE_URL .. name)
+			end)
+			if ok and validateAudio(body) then
+				local wrote = pcall(writefile, path, body)
+				if not wrote or not isValidFile(path) then
+					failed += 1
+				end
+			else
+				failed += 1
+			end
+		end
+
+		setProgress(i, total, string.format("(%d/%d) %s", i, total, name))
+		task.wait(0.06)
+	end
+
+	-- Kiểm tra lại toàn bộ file sau vòng tải trước khi chạy script
+	local missingOrInvalid = 0
+	for _, name in ipairs(FILES) do
+		if not isValidFile(FOLDER .. "/" .. name) then
+			missingOrInvalid += 1
+		end
+	end
+
+	local allReady = (failed == 0 and missingOrInvalid == 0)
+
+	setProgress(total, total, "100%", allReady and Color3.fromRGB(92, 224, 158) or Color3.fromRGB(245, 185, 85))
+	task.wait(0.2)
+
+	local fadeInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, desc in ipairs(Card:GetDescendants()) do
+		if desc:IsA("TextLabel") then
+			TweenService:Create(desc, fadeInfo, { TextTransparency = 1 }):Play()
+		elseif desc:IsA("Frame") then
+			TweenService:Create(desc, fadeInfo, { BackgroundTransparency = 1 }):Play()
+		elseif desc:IsA("UIStroke") then
+			TweenService:Create(desc, fadeInfo, { Transparency = 1 }):Play()
+		end
+	end
+	TweenService:Create(Card, fadeInfo, { BackgroundTransparency = 1 }):Play()
+
+	task.wait(0.22)
+	ScreenGui:Destroy()
+
+	if allReady then
+		local okSrc, src = pcall(function()
+			return game:HttpGet(SCRIPT_URL)
+		end)
+		if okSrc and type(src) == "string" and #src > 0 then
+			local fn, compileErr = loadstring(src)
+			if fn then
+				local okRun, runErr = pcall(fn)
+				if not okRun then
+					warn("[Loader] Runtime error: " .. tostring(runErr))
+				end
+			else
+				warn("[Loader] Compile error: " .. tostring(compileErr))
+			end
+		else
+			warn("[Loader] Failed to fetch script: " .. tostring(src))
+		end
+	else
+		warn(string.format("[Loader] Missing/invalid files (%d). Skipped execution.", missingOrInvalid))
+	end
+end)
