@@ -15,6 +15,7 @@ local FILES = {
 	"purity.mp3",
 	"ranbow.mp3",
 	"whelv.mp3",
+	"knight.mp3",
 }
 
 if not isfolder(FOLDER) then
